@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Fresher Jobs</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --text: #1a1d21; --muted: #5b6470;
+    --line: #dde1e6; --accent: #1d4ed8; --accent-text: #fff; --chip: #e8eefc;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121418; --card: #1c1f25; --text: #eceef1; --muted: #a0a8b4;
+      --line: #333945; --accent: #6b9bff; --accent-text: #0b1220; --chip: #232c45;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    position: sticky; top: 0; z-index: 1; background: var(--bg);
+    padding: 12px 16px; border-bottom: 1px solid var(--line);
+  }
+  h1 { margin: 0 0 10px; font-size: 1.25rem; }
+  .controls { display: grid; gap: 8px; }
+  label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: 2px; }
+  input, select {
+    width: 100%; min-height: 44px; padding: 8px 12px; font: inherit;
+    color: var(--text); background: var(--card);
+    border: 1px solid var(--line); border-radius: 8px;
+  }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  main { padding: 12px 16px 32px; max-width: 1100px; margin: 0 auto; }
+  #count { margin: 0 0 12px; color: var(--muted); font-size: .9rem; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+  li {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px; display: flex; flex-direction: column; gap: 6px;
+  }
+  h2 { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
+  .company { margin: 0; color: var(--muted); }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px; }
+  .tag { background: var(--chip); border-radius: 999px; padding: 2px 10px; font-size: .85rem; }
+  .apply {
+    margin-top: auto; display: inline-flex; align-items: center; justify-content: center;
+    min-height: 44px; border-radius: 8px; text-decoration: none; font-weight: 600;
+    background: var(--accent); color: var(--accent-text);
+  }
+  .msg { padding: 24px 0; text-align: center; color: var(--muted); }
+  [hidden] { display: none !important; }
+  @media (min-width: 720px) {
+    .controls { grid-template-columns: 2fr 1fr; }
+    ul { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (min-width: 1020px) { ul { grid-template-columns: repeat(3, 1fr); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Fresher Jobs</h1>
+  <div class="controls">
+    <div>
+      <label for="q">Search title or company</label>
+      <input id="q" type="search" placeholder="e.g. analyst, Acme" autocomplete="off">
+    </div>
+    <div>
+      <label for="city">City</label>
+      <select id="city"><option value="">All cities</option></select>
+    </div>
+  </div>
+</header>
+<main>
+  <p id="count" role="status" aria-live="polite"></p>
+  <p id="error" class="msg" role="alert" hidden></p>
+  <p id="empty" class="msg" hidden>No jobs match your search. Try a different city or keyword.</p>
+  <ul id="list"></ul>
+</main>
+<script>
+(function () {
+  var jobs = [];
+  var q = document.getElementById("q");
+  var citySel = document.getElementById("city");
+  var list = document.getElementById("list");
+  var count = document.getElementById("count");
+  var empty = document.getElementById("empty");
+  var error = document.getElementById("error");
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+
+  function formatDate(iso) {
+    var d = new Date(iso + "T00:00:00");
+    return isNaN(d) ? iso : d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  }
+
+  function safeUrl(u) {
+    return /^https?:\/\//i.test(u) ? u : null;
+  }
+
+  function card(j) {
+    var li = el("li");
+    li.appendChild(el("h2", "", j.title));
+    li.appendChild(el("p", "company", j.company));
+    var tags = el("div", "tags");
+    tags.appendChild(el("span", "tag", j.city));
+    tags.appendChild(el("span", "tag", j.experience));
+    tags.appendChild(el("span", "tag", "Posted " + formatDate(j.posted_on)));
+    li.appendChild(tags);
+    var href = safeUrl(j.url);
+    if (href) {
+      var a = el("a", "apply", "Apply");
+      a.href = href;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.setAttribute("aria-label", "Apply for " + j.title + " at " + j.company);
+      li.appendChild(a);
+    }
+    return li;
+  }
+
+  function render() {
+    var term = q.value.trim().toLowerCase();
+    var city = citySel.value;
+    var shown = jobs.filter(function (j) {
+      return (!city || j.city === city) &&
+        (!term || (j.title + " " + j.company).toLowerCase().indexOf(term) !== -1);
+    });
+    list.replaceChildren.apply(list, shown.map(card));
+    count.textContent = shown.length + (shown.length === 1 ? " job" : " jobs");
+    empty.hidden = shown.length !== 0;
+  }
+
+  function fillCities() {
+    var cities = Array.from(new Set(jobs.map(function (j) { return j.city; }))).sort();
+    cities.forEach(function (c) {
+      var o = el("option", "", c);
+      o.value = c;
+      citySel.appendChild(o);
+    });
+  }
+
+  q.addEventListener("input", render);
+  citySel.addEventListener("change", render);
+
+  fetch("feed.json")
+    .then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    })
+    .then(function (data) {
+      jobs = data;
+      fillCities();
+      render();
+    })
+    .catch(function () {
+      count.textContent = "";
+      error.textContent = "Couldn't load jobs. Check your connection and reload.";
+      error.hidden = false;
+    });
+})();
+</script>
+</body>
+</html>
